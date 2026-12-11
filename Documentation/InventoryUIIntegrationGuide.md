@@ -29,11 +29,7 @@ Ensure the following components exist on the `PlacementSystem` GameObject:
 - `InventoryPlacementBridge`
 - `SaveManager`
 
-Remove or disable these legacy components if they are still present:
-
-- `DragTest` — now a no-op stub; remove from the scene
-- `PlacementController` — deprecated; remove from the scene
-- `PlacementUIManager` — deprecated; remove from the scene
+If your scene still has `DragTest`, `PlacementController` or `PlacementUIManager`, remove them. Their scripts have been deleted, so they show as **Missing (Mono Script)** components.
 
 ---
 
@@ -176,7 +172,7 @@ The following table shows the net inventory change for every scenario. The bridg
 
 ## Deprecated Components
 
-The following components are no longer part of the gameplay loop. They have been replaced with no-op stubs that log a warning and self-disable. Remove them from the scene and delete the files when convenient.
+The following components have been removed. If an old scene still has them, they show as **Missing (Mono Script)**; remove those components.
 
 | Component | Replacement |
 |---|---|

@@ -7,6 +7,8 @@ Get the grid-based placement system up and running in 5 minutes.
 1. Copy all scripts from the `Scripts` folder into your Unity project's `Assets` folder.
 2. Ensure all scripts are in the same namespace or adjust imports as needed.
 
+**Unity 6 requirements:** install these packages via `Window > Package Manager` if your project doesn't have them: **Unity UI** (`com.unity.ugui`, includes TextMesh Pro), **Input System** (`com.unity.inputsystem`), and **Render Pipelines Core** (`com.unity.render-pipelines.core`). Then set `Project Settings > Player > Active Input Handling` to **Input System Package (New)** and restart the editor.
+
 ## Step 2: Create the Scene
 
 1. Create a new scene or open an existing one.
@@ -20,7 +22,9 @@ Get the grid-based placement system up and running in 5 minutes.
    * `GameObject > Create Empty`
    * Name it `PlacementSystem`
    * Add the `GridManager` script as a component.
-   * Add the `PlacementController` script as a component.
+   * Add the `MouseInputController`, `PlacementValidator`, `PlacementFactory` and `PlacementManager` scripts as components.
+
+4. Select the **Main Camera** and set its Position to (5, 10, -1) and Rotation to (60, 0, 0) so the grid is in view.
 
 ## Step 3: Configure GridManager
 
@@ -31,11 +35,10 @@ In the Inspector, set the following on the `GridManager` component:
 * **Cell Size**: 1.0
 * **Grid Origin**: (0, 0, 0) or adjust to match your ground plane
 
-## Step 4: Configure PlacementController
+## Step 4: Configure MouseInputController
 
-In the Inspector, set the following on the `PlacementController` component:
+In the Inspector, set the following on the `MouseInputController` component:
 
-* **Grid Manager**: Drag the `GridManager` component from the scene.
 * **Main Camera**: Drag the Main Camera from the scene.
 * **Ground Layer Mask**: Select only the `Ground` layer.
 
@@ -46,29 +49,32 @@ In the Inspector, set the following on the `PlacementController` component:
 3. Name it `TestItem`.
 4. In the Inspector, configure:
    * **Item Id**: `test_item`
-   * **Prefab**: Create a simple cube (`GameObject > 3D Object > Cube`) and drag it into this field.
+   * **Prefab**: Create a simple cube (`GameObject > 3D Object > Cube`), drag it into the Project window to make a prefab, then drag the prefab into this field.
    * **Size**: X: 1, Y: 1
    * **Display Name**: Test Item
 
 ## Step 6: Set Up UI (Optional)
 
-1. Create a Canvas: `GameObject > UI > Canvas`
-2. Create a Button under the Canvas: `GameObject > UI > Button`
+Required if you want to test it out of the box: the button is what starts placement.
+
+1. Create a Canvas: `GameObject > UI (Canvas) > Canvas`
+2. Create a Button under the Canvas: `GameObject > UI (Canvas) > Button - TextMeshPro`
 3. Rename the button to `SelectItemButton`
 4. Add the following script to the button:
 
 ```csharp
 using UnityEngine;
+using UnityEngine.UI;
 
 public class ItemSelectionButton : MonoBehaviour
 {
     [SerializeField] private PlaceableItem item;
-    private PlacementController controller;
+    private PlacementManager controller;
     
     private void Start()
     {
-        controller = FindObjectOfType<PlacementController>();
-        GetComponent<Button>().onClick.AddListener(() => controller.SelectItem(item));
+        controller = FindAnyObjectByType<PlacementManager>();
+        GetComponent<Button>().onClick.AddListener(() => controller.BeginPlacement(item));
     }
 }
 ```
@@ -78,7 +84,7 @@ public class ItemSelectionButton : MonoBehaviour
 ## Step 7: Test
 
 1. Press Play in the editor.
-2. Move your mouse over the ground plane.
+2. Click `SelectItemButton`, then move your mouse over the ground plane.
 3. You should see a preview cube following your mouse, snapped to the grid.
 4. Press **R** to rotate the preview.
 5. Click to place the item.
@@ -88,14 +94,14 @@ public class ItemSelectionButton : MonoBehaviour
 
 **Preview not showing?**
 * Ensure the ground plane has a collider and is on the `Ground` layer.
-* Check that the `Ground Layer Mask` in `PlacementController` includes the `Ground` layer.
+* Check that the `Ground Layer Mask` in `MouseInputController` includes the `Ground` layer.
 
 **Items placing off-grid?**
 * Check that the prefab's pivot point is at the bottom-center or bottom-left corner.
 * Verify that `Grid Origin` matches the position of your ground plane.
 
 **Rotation not working?**
-* Ensure the `PlacementController` script is active and receiving input.
+* Ensure the `MouseInputController` script is active and receiving input.
 * Check that the `R` key isn't being consumed by another system.
 
 ## Next Steps
@@ -104,4 +110,4 @@ public class ItemSelectionButton : MonoBehaviour
 * Read the **API Reference** to understand all available methods and properties.
 * Read the **Architecture** document to understand how to extend the system.
 * Create additional `PlaceableItem` ScriptableObjects for different items.
-* Implement custom logic by subscribing to `OnItemPlaced` and `OnItemRemoved` events.
+* Implement custom logic by subscribing to `PlacementManager.OnItemPlaced` and `OnItemPickedUp` events.

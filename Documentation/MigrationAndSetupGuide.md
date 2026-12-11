@@ -9,6 +9,8 @@
 | *(none)* | `IInputController` | Interface for future touch support |
 | *(none)* | `PlacementValidator` | Stateless validation, replaces inline checks |
 | *(none)* | `DraggableItem` | Runtime component added during drag |
+| *(none)* | `PlacementFactory` | Creates the dragged object from a `PlaceableItem` |
+| *(none)* | `PlacementInputHandler` | Optional: click a placed item to pick it up |
 | `GridManager` | `GridManager` (refactored) | Same API, cleaner bounds/gizmos |
 | `PlacementPreview` | `PlacementPreview` (unchanged) | Green/red material feedback |
 | `PlaceableItem` | `PlaceableItem` (unchanged) | ScriptableObject, no changes needed |
@@ -20,15 +22,13 @@
 ### Step 1 — Remove old scripts from your scene
 
 1. Select `PlacementSystem` in the Hierarchy
-2. Remove the **PlacementController** component (click the three-dot menu → Remove Component)
-3. Keep **GridManager** — it has been updated in place
+2. Remove the **PlacementController** component (click the three-dot menu → Remove Component). The script has been deleted, so it may show as **Missing (Mono Script)**; remove it the same way.
+3. Do the same for **PlacementUIManager** and **DragTest** if your scene has them.
+4. Keep **GridManager** — it has been updated in place
 
-### Step 2 — Pull the new scripts
+### Step 2 — Get the new scripts
 
-```
-cd "C:\Users\Nz\Documents\UnityProjects\ProductivityTrackerGarden\Assets\PlacementSystem"
-git pull
-```
+Pull or copy the latest `Scripts` and `Editor` folders into your project, for example by running `git pull` in your copy of this repository.
 
 Unity will recompile. Expect a brief error until Step 3 is complete.
 
@@ -38,7 +38,9 @@ Select `PlacementSystem` in the Hierarchy and add these components:
 
 1. **MouseInputController**
 2. **PlacementValidator**
-3. **PlacementManager**
+3. **PlacementFactory**
+4. **PlacementManager**
+5. **PlacementInputHandler** (optional, for picking up placed items)
 
 ### Step 4 — Configure MouseInputController
 
@@ -50,7 +52,7 @@ Select `PlacementSystem` in the Hierarchy and add these components:
 
 ### Step 5 — Verify PlacementManager auto-wires
 
-PlacementManager uses `FindAnyObjectByType` to locate GridManager, PlacementValidator, and MouseInputController automatically. No manual wiring needed unless you have multiple instances.
+PlacementManager, PlacementFactory, PlacementValidator and PlacementInputHandler use `FindAnyObjectByType` to locate each other automatically. No manual wiring needed unless you have multiple instances.
 
 ### Step 6 — Update any inventory integration
 
@@ -81,7 +83,9 @@ Scene
     ├── GridManager
     ├── MouseInputController
     ├── PlacementValidator
-    └── PlacementManager
+    ├── PlacementFactory
+    ├── PlacementManager
+    └── PlacementInputHandler   (optional)
 ```
 
 ### Ground Layer
@@ -119,7 +123,7 @@ void OnItemButtonClicked()
 
 ### Picking up an existing object:
 
-This happens automatically. When the player left-clicks on a placed object while nothing is being dragged, `PlacementManager` detects the hit and calls `PickUp()` internally.
+This happens automatically when `PlacementInputHandler` is in the scene. When the player left-clicks on a placed object while nothing is being dragged, it detects the hit and calls `PlacementManager.PickUp()`.
 
 ---
 

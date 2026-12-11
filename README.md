@@ -1,6 +1,6 @@
 # Unity Grid-Based Placement System
 
-A modular, production-ready grid-based placement system for Unity. Place items on a grid with real-time preview, rotation support, and occupancy validation.
+A modular grid-based placement system for Unity 6. Place items on a grid with real-time preview, rotation support, and occupancy validation.
 
 ## Features
 
@@ -8,6 +8,7 @@ A modular, production-ready grid-based placement system for Unity. Place items o
 * **Item Placement**: Place items with real-time preview and validity feedback.
 * **Rotation Support**: Rotate items in 90° increments with automatic footprint adjustment.
 * **Occupancy Tracking**: Prevent overlapping placements with occupancy validation.
+* **Pick Up and Move**: Click a placed item to pick it up and place it somewhere else.
 * **Raycasting Integration**: Snap items to grid based on mouse position over ground.
 * **Visual Feedback**: Green preview for valid placement, red for invalid.
 * **Event System**: Subscribe to placement events for custom logic.
@@ -21,10 +22,12 @@ UnityPlacementSystem/
 ├── Scripts/
 │   ├── GridManager.cs              # Core grid system
 │   ├── PlaceableItem.cs            # Item definition (ScriptableObject)
-│   ├── PlacementController.cs      # Main placement logic
 │   ├── PlacementPreview.cs         # Visual feedback
-│   ├── PlacementUIManager.cs       # UI integration
-│   └── RotationHandler.cs          # Rotation utilities
+│   ├── RotationHandler.cs          # Rotation utilities
+│   ├── Placement/                  # PlacementManager, PlacementFactory, PlacementValidator, DraggableItem
+│   ├── Input/                      # MouseInputController and the IInputController interface
+│   └── ...                         # Inventory, SaveSystem, Progression, Chest and other optional systems
+├── Editor/                         # Editor tools that build UI prefabs
 ├── Documentation/
 │   ├── QuickStart.md               # 5-minute setup guide
 │   ├── SceneSetupGuide.md          # Detailed scene configuration
@@ -36,20 +39,20 @@ UnityPlacementSystem/
 ## Quick Start
 
 ### 1. Import Scripts
-Copy all scripts from the `Scripts` folder into your Unity project.
+Copy the `Scripts` and `Editor` folders into your Unity project's `Assets` folder, and install the packages listed under **Requirements**.
 
 ### 2. Set Up Scene
 * Create a ground plane with a collider on the `Ground` layer.
-* Add `GridManager` and `PlacementController` to an empty GameObject.
-* Configure grid dimensions and cell size.
+* Add `GridManager`, `MouseInputController`, `PlacementValidator`, `PlacementFactory` and `PlacementManager` to an empty GameObject.
+* Configure grid dimensions and cell size, and set the `Ground Layer Mask` on `MouseInputController`.
 
 ### 3. Create Items
 * Right-click in Project: `Create > Placement System > Placeable Item`
 * Configure item properties (prefab, size, ID).
 
 ### 4. Test
-* Press Play and move your mouse over the ground.
-* Press R to rotate, click to place.
+* Start placement with `PlacementManager.BeginPlacement(item)`, for example from a UI button.
+* Move your mouse over the ground. Press R to rotate, click to place.
 
 For detailed instructions, see **QuickStart.md**.
 
@@ -58,35 +61,41 @@ For detailed instructions, see **QuickStart.md**.
 | Component | Purpose |
 |-----------|---------|
 | **GridManager** | Manages grid data, occupancy, and coordinate conversion. |
-| **PlacementController** | Handles user input, preview, and placement logic. |
+| **PlacementManager** | Runs the placement flow: start, confirm, cancel, pick up. Fires placement events. |
+| **MouseInputController** | Reads mouse and keyboard input and raycasts the cursor onto the ground. |
+| **PlacementValidator** | Checks whether an item fits at a grid position (in bounds, not overlapping). |
+| **PlacementFactory** | Creates the dragged preview object from a `PlaceableItem`. |
+| **PlacementInputHandler** | Optional: lets the player click a placed item to pick it up and move it. |
 | **PlaceableItem** | ScriptableObject defining item properties. |
 | **PlacementPreview** | Provides visual feedback (green/red materials). |
 | **RotationHandler** | Utility functions for rotation calculations. |
-| **PlacementUIManager** | Optional UI for item selection and status display. |
+
+The placement components find each other automatically, so you only need to add them to the same scene.
 
 ## Usage Example
 
 ```csharp
-// Select an item to place
+// Start placing an item
 PlaceableItem wallItem = Resources.Load<PlaceableItem>("Items/Wall");
-PlacementController controller = FindObjectOfType<PlacementController>();
-controller.SelectItem(wallItem);
+PlacementManager placementManager = FindAnyObjectByType<PlacementManager>();
+placementManager.BeginPlacement(wallItem);
 
 // Listen to placement events
-controller.OnItemPlaced += (item) =>
+placementManager.OnItemPlaced += (item) =>
 {
     Debug.Log($"Placed {item.ItemId} at {item.GridPosition}");
 };
 
-// Remove an item
-controller.RemoveItem(new Vector2Int(5, 5));
+// Cancel the current placement, if any
+placementManager.CancelPlacement();
 ```
 
 ## Controls
 
 * **Mouse Move**: Preview follows mouse, snapped to grid.
 * **R Key**: Rotate preview by 90°.
-* **Left Click**: Place item at preview location.
+* **Left Click**: Place item at preview location, or pick up a placed item (needs `PlacementInputHandler`).
+* **Right Click / Escape**: Cancel placement.
 
 ## Architecture
 
@@ -105,8 +114,8 @@ All public methods and properties are documented in **APIReference.md**. Key met
 
 * `GridManager.WorldToGrid()` - Convert world position to grid coordinates.
 * `GridManager.IsAreaAvailable()` - Check if an area is available for placement.
-* `PlacementController.SelectItem()` - Select an item to place.
-* `PlacementController.RemoveItem()` - Remove a placed item.
+* `PlacementManager.BeginPlacement()` - Start placing an item.
+* `PlacementManager.CancelPlacement()` - Cancel the current placement.
 
 ## Extending the System
 
@@ -115,10 +124,12 @@ All public methods and properties are documented in **APIReference.md**. Key met
 ```csharp
 public class PlacementAudioFeedback : MonoBehaviour
 {
+    [SerializeField] private AudioClip placementSound;
+
     private void Start()
     {
-        PlacementController controller = FindObjectOfType<PlacementController>();
-        controller.OnItemPlaced += PlaySound;
+        PlacementManager placementManager = FindAnyObjectByType<PlacementManager>();
+        placementManager.OnItemPlaced += PlaySound;
     }
     
     private void PlaySound(PlacedItem item)
@@ -130,17 +141,12 @@ public class PlacementAudioFeedback : MonoBehaviour
 
 ### Custom Validation
 
-Extend `PlacementController` to add additional validation checks:
+Add your own checks to `PlacementValidator.Validate()`. It runs every frame while an item is dragged, and the preview turns red when it returns a failure:
 
 ```csharp
-public class CustomPlacementController : PlacementController
-{
-    protected override bool ValidatePlacement(Vector2Int position, Vector2Int size)
-    {
-        // Add custom validation logic
-        return base.ValidatePlacement(position, size) && CustomCheck(position);
-    }
-}
+// Inside PlacementValidator.Validate(), before "return ValidationResult.Valid;"
+if (!CustomCheck(gridPos))
+    return ValidationResult.Fail("Custom rule failed");
 ```
 
 See **Architecture.md** for more extension examples.
@@ -154,24 +160,38 @@ See **Architecture.md** for more extension examples.
 
 ## Troubleshooting
 
+**Nothing responds to the mouse or keyboard?**
+* Set `Active Input Handling` to **Input System Package (New)** and restart the editor.
+
 **Preview not showing?**
 * Ensure ground plane has a collider and is on the `Ground` layer.
-* Verify `Ground Layer Mask` in `PlacementController` includes the `Ground` layer.
+* Verify `Ground Layer Mask` in `MouseInputController` includes the `Ground` layer.
 
 **Items placing off-grid?**
 * Check prefab pivot point alignment.
 * Verify `Grid Origin` matches ground plane position.
 
 **Rotation not working?**
-* Ensure `PlacementController` is active and receiving input.
+* Ensure `MouseInputController` is active and receiving input.
 * Check that R key isn't consumed by another system.
 
 For more troubleshooting, see **SceneSetupGuide.md**.
 
 ## Requirements
 
-* Unity 2020.3 LTS or later
-* TextMeshPro (included in recent Unity versions)
+* Unity 6 (6000.0 or later)
+* Packages: **Unity UI** (`com.unity.ugui`, includes TextMeshPro), **Input System** (`com.unity.inputsystem`), **Render Pipelines Core** (`com.unity.render-pipelines.core`)
+* `Project Settings > Player > Active Input Handling` set to **Input System Package (New)**
+
+## Changelog
+
+### Unity 6 update
+* **Unity 6 support**: `SaveManager` now compiles on every Unity 6 version. The `FindObjectsByType` call it used is only available in newer versions.
+* **Removed `PlacementController`, `PlacementUIManager` and `DragTest`**: they were empty, deprecated stubs. `PlacementManager` and its components replace them.
+* **Docs updated to the current components**: the guides still described the removed scripts, so following them gave a scene where nothing could be placed.
+* **Requirements documented**: listed the required packages and the Input System setting. Without them, a new project gets compile errors or ignores input.
+* **Import steps fixed**: copy the `Scripts` and `Editor` folders whole. Copying loose `.cs` files breaks the editor scripts.
+* **Removed two deprecation warnings** (`FindObjectOfType`, `DEVELOPMENT_BUILD`), so beginners start with a clean Console.
 
 ## License
 
@@ -183,6 +203,7 @@ This system is provided as-is for use in your projects.
 * **SceneSetupGuide.md** - Detailed scene configuration and setup.
 * **APIReference.md** - Complete API documentation with examples.
 * **Architecture.md** - System design, data flow, and extensibility guide.
+* **MigrationAndSetupGuide.md** - Moving a scene from the old `PlacementController` to the current components.
 
 ## Support
 

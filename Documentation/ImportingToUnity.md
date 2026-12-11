@@ -9,18 +9,15 @@ This guide explains how to open and import the grid-based placement system files
 2. Navigate to your Unity project folder.
 3. Open the `Assets` folder inside your project.
 
-### Step 2: Copy Script Files
+### Step 2: Copy Script Folders
 1. Download or extract the `UnityPlacementSystem` folder.
-2. Navigate to the `Scripts` folder inside it.
-3. Copy all `.cs` files:
-   - GridManager.cs
-   - PlaceableItem.cs
-   - PlacementController.cs
-   - PlacementPreview.cs
-   - PlacementUIManager.cs
-   - RotationHandler.cs
+2. Copy the `Scripts` and `Editor` folders, including everything inside them.
+3. Paste them into your `Assets` folder (or a subfolder like `Assets/PlacementSystem`).
 
-4. Paste them into your `Assets` folder (or a subfolder like `Assets/Scripts/PlacementSystem`).
+Copy the folders, not just the `.cs` files: the scripts in `Editor` only work inside a folder named `Editor`.
+
+### Step 2b: Install Required Packages
+In `Window > Package Manager`, make sure these are installed: **Unity UI** (`com.unity.ugui`), **Input System** (`com.unity.inputsystem`) and **Render Pipelines Core** (`com.unity.render-pipelines.core`). Then set `Edit > Project Settings > Player > Active Input Handling` to **Input System Package (New)** and restart the editor.
 
 ### Step 3: Verify Import
 1. Return to Unity and wait a moment for it to compile.
@@ -36,11 +33,11 @@ This guide explains how to open and import the grid-based placement system files
 
 ### Step 2: Copy to Assets Folder
 1. Open the extracted `UnityPlacementSystem` folder.
-2. Open the `Scripts` subfolder.
-3. Copy all `.cs` files.
-4. In your Unity project, open the `Assets` folder.
-5. Create a new folder called `PlacementSystem` (optional but recommended).
-6. Paste the `.cs` files into this folder.
+2. Copy the `Scripts` and `Editor` folders.
+3. In your Unity project, open the `Assets` folder.
+4. Create a new folder called `PlacementSystem` (optional but recommended).
+5. Paste the two folders into it.
+6. Install the required packages (see Method 1, Step 2b).
 
 ### Step 3: Wait for Compilation
 1. Switch to Unity.
@@ -50,16 +47,16 @@ This guide explains how to open and import the grid-based placement system files
 ## Method 3: Drag and Drop
 
 ### Step 1: Arrange Windows
-1. Open your file explorer with the `Scripts` folder visible.
+1. Open your file explorer with the `Scripts` and `Editor` folders visible.
 2. Arrange your screen so you can see both the file explorer and Unity editor.
 
 ### Step 2: Drag Files
-1. In the file explorer, select all `.cs` files (Ctrl+A or Cmd+A).
+1. In the file explorer, select the `Scripts` and `Editor` folders.
 2. Drag them into the Unity Project window (the folder tree on the left side).
 3. Drop them into the `Assets` folder or a subfolder.
 
 ### Step 3: Verify
-1. The files should appear in the Project window.
+1. The folders should appear in the Project window. Install the required packages (see Method 1, Step 2b).
 2. Check the Console for compilation errors.
 
 ## Opening Documentation Files
@@ -115,12 +112,17 @@ After importing the scripts, verify everything is working:
 2. Ensure all scripts are in the `Assets` folder (not in a subfolder outside Assets).
 3. Make sure the script names match the class names exactly.
 
-### "Cannot find type 'TextMeshProUGUI'"
+### "The type or namespace name 'UI', 'TMPro', 'InputSystem' or 'Volume' could not be found"
 
-**Solution**: TextMeshPro isn't imported in your project. In Unity:
-1. Go to `Window > TextMeshPro > Import TMP Essential Resources`
-2. Click Import
-3. Wait for the import to complete
+**Solution**: A required package is missing. Install **Unity UI**, **Input System** and **Render Pipelines Core** in `Window > Package Manager` (see Method 1, Step 2b).
+
+### TextMeshPro text is invisible
+
+**Solution**: Import the TMP resources: `Window > TextMeshPro > Import TMP Essential Resources`, then click Import.
+
+### Nothing responds to the mouse or keyboard in Play mode
+
+**Solution**: Set `Edit > Project Settings > Player > Active Input Handling` to **Input System Package (New)** and restart the editor.
 
 ## Next Steps
 
@@ -139,12 +141,8 @@ After importing, organize your project like this:
 Assets/
 ├── Scripts/
 │   └── PlacementSystem/
-│       ├── GridManager.cs
-│       ├── PlacementController.cs
-│       ├── PlaceableItem.cs
-│       ├── PlacementPreview.cs
-│       ├── PlacementUIManager.cs
-│       └── RotationHandler.cs
+│       ├── Scripts/              # copied as-is, with its subfolders
+│       └── Editor/
 ├── Prefabs/
 │   └── Items/
 │       ├── Wall.prefab

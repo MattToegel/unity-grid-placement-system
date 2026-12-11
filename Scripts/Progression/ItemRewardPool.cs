@@ -189,9 +189,8 @@ public class ItemRewardPool : MonoBehaviour
         cachedEligible = unlockManager.FilterEligible(allItems);
         cacheValid     = true;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        Debug.Log($"[ItemRewardPool] Cache rebuilt: {cachedEligible.Count}/{allItems.Count} items eligible.");
-#endif
+        if (Debug.isDebugBuild)
+            Debug.Log($"[ItemRewardPool] Cache rebuilt: {cachedEligible.Count}/{allItems.Count} items eligible.");
     }
 
     // -- Private helpers -------------------------------------------------------

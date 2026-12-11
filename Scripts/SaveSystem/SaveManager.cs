@@ -22,10 +22,14 @@ namespace PlacementSystem.SaveSystem
 
         private void Awake()
         {
-            placementManager = FindObjectsByType<PlacementManager>()[0];
+            placementManager = FindAnyObjectByType<PlacementManager>();
 
             // Auto-register all ISaveable components in the scene
+#if UNITY_6000_6_OR_NEWER
             var foundSaveables = FindObjectsByType<MonoBehaviour>();
+#else
+            var foundSaveables = FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+#endif
             foreach (var mono in foundSaveables)
             {
                 if (mono is ISaveable saveable)

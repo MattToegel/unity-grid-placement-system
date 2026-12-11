@@ -112,60 +112,86 @@ Clears all placements and resets the grid to an empty state.
 
 ---
 
-## PlacementController
+## PlacementManager
 
-The `PlacementController` class manages the placement interaction, including item selection, preview display, grid snapping, and placement confirmation.
+The `PlacementManager` class runs the placement workflow: starting placement, confirming or cancelling it, and picking up placed items. It finds `GridManager` and `PlacementFactory` automatically.
 
 ### Properties
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `CanPlace` | `bool` | Read-only. Whether the current preview position is valid for placement. |
+| `IsDragging` | `bool` | Read-only. Whether an item is currently being placed or moved. |
 
 ### Methods
 
-#### `void SelectItem(PlaceableItem item)`
-Selects an item to place and creates a preview object.
+#### `void BeginPlacement(PlaceableItem itemData)`
+Starts placing a new item. The item follows the mouse until the player confirms or cancels. Does nothing if an item is already being dragged.
 
 **Parameters:**
-* `item` - The `PlaceableItem` to select, or `null` to deselect.
+* `itemData` - The `PlaceableItem` to place.
 
-#### `void DeselectItem()`
-Deselects the current item and destroys the preview.
-
-#### `void RemoveItem(Vector2Int gridPosition)`
-Removes a placed item from the grid.
+#### `void PickUp(PlacedItem item)`
+Picks up an already-placed item so the player can move it. Its cells are freed until it is placed again or the move is cancelled.
 
 **Parameters:**
-* `gridPosition` - The grid position of the item to remove.
+* `item` - The placed item, for example from `GridManager.GetPlacedItem()`.
 
-#### `PlaceableItem GetSelectedItem()`
-Gets the currently selected item.
+#### `void CancelPlacement()`
+Cancels the current placement. A new item is destroyed; a moved item returns to where it was. Safe to call when nothing is being dragged.
 
-**Returns:** The selected `PlaceableItem`, or `null` if none is selected.
-
-#### `int GetCurrentRotation()`
-Gets the current rotation angle of the preview.
-
-**Returns:** The rotation angle (0, 90, 180, or 270).
+#### `void ReturnToInventory()`
+Removes the item being dragged, as if it were dropped on the return basket. Safe to call when nothing is being dragged.
 
 ### Events
 
-#### `event ItemPlacedDelegate OnItemPlaced`
-Invoked when an item is successfully placed on the grid.
+| Event | Argument | Invoked when |
+|-------|----------|--------------|
+| `OnItemPlaced` | `PlacedItem` | An item is placed or moved. |
+| `OnItemPickedUp` | `PlacedItem` | A placed item is picked up. |
+| `OnPlacementCancelled` | `PlacedItem` | A move is cancelled and the item returns to its original position. |
+| `OnDragStarted` | `DraggableItem` | Dragging starts (new or picked-up item). |
+| `OnDragEnded` | `DraggableItem` | Dragging ends (placed, cancelled, or returned). |
 
-**Delegate Signature:**
-```csharp
-public delegate void ItemPlacedDelegate(PlacedItem item);
-```
+---
 
-#### `event ItemRemovedDelegate OnItemRemoved`
-Invoked when an item is removed from the grid.
+## MouseInputController
 
-**Delegate Signature:**
-```csharp
-public delegate void ItemRemovedDelegate(PlacedItem item);
-```
+Reads mouse and keyboard input through the Input System package and raycasts the cursor onto the ground. Implements `IInputController`.
+
+### Inspector Fields
+
+| Field | Description |
+|-------|-------------|
+| **Main Camera** | Camera used for raycasting. Uses `Camera.main` if left empty. |
+| **Ground Layer Mask** | Layers the cursor raycast can hit. Set this to the `Ground` layer. |
+| **Raycast Distance** | Maximum raycast distance (default 1000). |
+
+### Input
+
+| Action | Input |
+|--------|-------|
+| Confirm placement | Left click |
+| Cancel placement | Right click or Escape |
+| Rotate | R |
+| Pick up a placed item | Left click (with `PlacementInputHandler`) |
+
+---
+
+## PlacementValidator
+
+Checks whether an item fits at a grid position. Stateless.
+
+### Methods
+
+#### `ValidationResult Validate(Vector2Int gridPos, Vector2Int size, Vector2Int? excludeGridPos = null)`
+Checks that the area is within the grid and not occupied.
+
+**Parameters:**
+* `gridPos` - Bottom-left cell of the item.
+* `size` - Item footprint in cells.
+* `excludeGridPos` - Optional. The item's current position when moving it, so it doesn't block itself.
+
+**Returns:** A `ValidationResult` with `IsValid` and a `Reason` (for example `"Out of bounds"` or `"Area occupied"`).
 
 ---
 
@@ -282,6 +308,9 @@ Sets the validity state of the preview. Updates material color (green for valid,
 **Parameters:**
 * `valid` - `true` for valid placement, `false` for invalid.
 
+#### `void RestoreOriginalMaterials()`
+Restores the object's original materials. Called by `PlacementManager` when the item is placed.
+
 ### Properties
 
 | Property | Type | Description |
@@ -290,57 +319,47 @@ Sets the validity state of the preview. Updates material color (green for valid,
 
 ---
 
-## PlacementUIManager
-
-The `PlacementUIManager` class manages the UI for item selection and status display.
-
-### Methods
-
-#### `void DeselectItem()`
-Deselects the current item and resets button highlighting.
-
----
-
 ## Usage Examples
 
 ### Example 1: Basic Setup
 ```csharp
 // In your initialization script
-GridManager gridManager = GetComponent<GridManager>();
-PlacementController controller = GetComponent<PlacementController>();
+PlacementManager placementManager = FindAnyObjectByType<PlacementManager>();
 
-// Select an item to place
+// Start placing an item
 PlaceableItem wallItem = Resources.Load<PlaceableItem>("Items/WallItem");
-controller.SelectItem(wallItem);
+placementManager.BeginPlacement(wallItem);
 ```
 
 ### Example 2: Listening to Placement Events
 ```csharp
-PlacementController controller = FindObjectOfType<PlacementController>();
+PlacementManager placementManager = FindAnyObjectByType<PlacementManager>();
 
-controller.OnItemPlaced += (item) =>
+placementManager.OnItemPlaced += (item) =>
 {
     Debug.Log($"Placed {item.ItemId} at {item.GridPosition}");
 };
 
-controller.OnItemRemoved += (item) =>
+placementManager.OnItemPickedUp += (item) =>
 {
-    Debug.Log($"Removed {item.ItemId}");
+    Debug.Log($"Picked up {item.ItemId}");
 };
 ```
 
-### Example 3: Removing Items
+### Example 3: Moving an Item from Code
 ```csharp
-PlacementController controller = FindObjectOfType<PlacementController>();
-GridManager gridManager = FindObjectOfType<GridManager>();
+PlacementManager placementManager = FindAnyObjectByType<PlacementManager>();
+GridManager gridManager = FindAnyObjectByType<GridManager>();
 
-// Remove item at grid position (5, 5)
-controller.RemoveItem(new Vector2Int(5, 5));
+// Pick up the item at grid position (5, 5) so the player can move it
+PlacedItem placed = gridManager.GetPlacedItem(new Vector2Int(5, 5));
+if (placed != null)
+    placementManager.PickUp(placed);
 ```
 
 ### Example 4: Querying Grid State
 ```csharp
-GridManager gridManager = FindObjectOfType<GridManager>();
+GridManager gridManager = FindAnyObjectByType<GridManager>();
 
 // Check if an area is available
 Vector2Int position = new Vector2Int(3, 3);

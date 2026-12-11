@@ -7,7 +7,7 @@ The new reward chest system is a complete, modular framework designed to handle 
 Run the following command in your local terminal to pull the new chest system scripts:
 
 ```bash
-cd "C:\Users\Nz\Documents\UnityProjects\ProductivityTrackerGarden\Assets\PlacementSystem"
+cd path/to/your/copy/of/this/repository
 git pull origin main
 ```
 

@@ -4,13 +4,16 @@ This document outlines how to set up and use the modular grid-based placement sy
 
 ## Architecture Overview
 
-The system is built on four core components:
+The system is built on these core components:
 
 | Component | Description |
 |-----------|-------------|
 | **GridManager** | Handles the underlying grid data structure, world-to-grid conversion, and tracks cell occupancy. |
 | **PlaceableItem** | A ScriptableObject that defines the properties of an item (prefab, size, ID, UI icon). |
-| **PlacementController** | Manages the placement interaction, raycasting, preview visualization, rotation, and final placement. |
+| **PlacementManager** | Runs the placement flow: start, confirm, cancel, and pick up. Fires placement events. |
+| **MouseInputController** | Reads mouse and keyboard input and raycasts the cursor onto the ground. |
+| **PlacementValidator** | Checks whether an item fits (in bounds, not overlapping). |
+| **PlacementFactory** | Creates the dragged preview object from a `PlaceableItem`. |
 | **PlacementPreview** | Handles the visual feedback (green/red materials) for valid/invalid placement locations. |
 
 ## 1. Scene Setup Instructions
@@ -27,19 +30,16 @@ To get the system working in your scene, follow these steps:
 1. Create an Empty GameObject named `PlacementSystem`.
 2. Attach the `GridManager` script to it.
    * Configure the `Grid Width`, `Grid Height`, and `Cell Size` in the inspector.
-3. Attach the `PlacementController` script to the same object.
-   * Assign the `GridManager` reference (drag and drop the component).
-   * Assign the Main Camera to the `Main Camera` field.
-   * Set the `Ground Layer Mask` to only include your `Ground` layer.
+3. Attach the `MouseInputController`, `PlacementValidator`, `PlacementFactory` and `PlacementManager` scripts to the same object.
+   * On `MouseInputController`, assign the Main Camera to the `Main Camera` field (or leave it empty to use `Camera.main`).
+   * On `MouseInputController`, set the `Ground Layer Mask` to only include your `Ground` layer.
+   * The other components find each other automatically; their dependency fields can stay empty.
+4. Optional: attach `PlacementInputHandler` so players can click a placed item to move it.
 
 ### UI Setup (Optional but Recommended)
-1. Create a Canvas (`GameObject > UI > Canvas`).
-2. Create an Empty GameObject named `PlacementUI` under the Canvas.
-3. Attach the `PlacementUIManager` script.
-4. Assign the `PlacementController` reference.
-5. Create a UI Text (TextMeshPro) for rotation display and status display, and assign them.
-6. Create a Horizontal Layout Group for item buttons, and assign it to `Item Button Container`.
-7. Create a button prefab and assign it to `Item Button Prefab`.
+Placement starts when something calls `PlacementManager.BeginPlacement(item)`. Choose one:
+* **Single test button**: follow Step 6 of **QuickStart.md**.
+* **Inventory panel**: follow **InventorySetupGuide.md** and **InventoryUIIntegrationGuide.md**.
 
 ## 2. Creating Placeable Items
 
@@ -49,7 +49,7 @@ To create items that can be placed on the grid:
 2. Name the new ScriptableObject asset (e.g., "WallItem").
 3. In the Inspector, configure the item:
    * **Item Id**: Unique identifier (e.g., "wall_01").
-   * **Prefab**: The 3D model/prefab to instantiate.
+   * **Prefab**: The 3D model/prefab to instantiate. This must be a prefab asset from the Project window, not an object in the scene.
    * **Size**: The footprint on the grid (e.g., X: 1, Y: 3 for a wall).
    * **Display Name**: Name shown in UI.
 
@@ -61,25 +61,27 @@ To create items that can be placed on the grid:
 
 Once the scene is set up and items are configured:
 
-* **Select Item**: Call `PlacementController.SelectItem(item)` (usually via UI buttons).
+* **Select Item**: Call `PlacementManager.BeginPlacement(item)` (usually via UI buttons).
 * **Move Mouse**: The preview object will snap to the grid based on the mouse position over the ground layer.
 * **Rotate**: Press **R** to rotate the item by 90 degrees. The footprint size automatically adjusts (e.g., a 1x3 item becomes 3x1).
 * **Place**: Left-click to place the item. The grid cells will be marked as occupied, preventing overlapping placements.
+* **Cancel**: Right-click or press **Escape**.
+* **Move**: With `PlacementInputHandler`, left-click a placed item to pick it up and place it again.
 
 ## 4. Extending the System
 
-The system is designed to be modular. You can extend it by subscribing to the events in `PlacementController`:
+The system is designed to be modular. You can extend it by subscribing to the events in `PlacementManager`:
 
 ```csharp
 // Example extension script
 public class PlacementAudioFeedback : MonoBehaviour
 {
-    private PlacementController controller;
+    private PlacementManager placementManager;
     
     private void Start()
     {
-        controller = FindObjectOfType<PlacementController>();
-        controller.OnItemPlaced += HandleItemPlaced;
+        placementManager = FindAnyObjectByType<PlacementManager>();
+        placementManager.OnItemPlaced += HandleItemPlaced;
     }
     
     private void HandleItemPlaced(PlacedItem item)
@@ -92,6 +94,7 @@ public class PlacementAudioFeedback : MonoBehaviour
 
 ## Troubleshooting
 
-* **Preview not showing or snapping**: Ensure your ground object has a collider and is set to the correct layer matching the `Ground Layer Mask` in the PlacementController.
+* **Nothing responds to the mouse or keyboard**: Set `Project Settings > Player > Active Input Handling` to **Input System Package (New)** and restart the editor.
+* **Preview not showing or snapping**: Ensure your ground object has a collider and is set to the correct layer matching the `Ground Layer Mask` on `MouseInputController`.
 * **Items placing slightly off-grid**: Check the pivot point of your prefabs. The `GridManager.GridToWorld` method calculates the center of the cell. If your prefab's pivot is at a corner, you may need to adjust the instantiation position logic.
 * **Red preview everywhere**: Ensure the `GridManager` dimensions are large enough and the grid origin aligns with your ground plane. Out-of-bounds areas are considered invalid.

@@ -14,16 +14,21 @@ PlacementSystem (Empty GameObject)
 │   ├── Manages grid data structure
 │   ├── Tracks occupancy
 │   └── Provides coordinate conversion
-├── PlacementController (Component)
-│   ├── Handles user input
-│   ├── Manages preview object
-│   ├── Validates placement
+├── MouseInputController (Component)
+│   ├── Reads mouse and keyboard input
+│   └── Raycasts the cursor onto the ground
+├── PlacementValidator (Component)
+│   └── Checks bounds and occupancy
+├── PlacementFactory (Component)
+│   └── Creates the dragged preview object
+├── PlacementManager (Component)
+│   ├── Runs the placement flow (start, confirm, cancel, pick up)
 │   └── Fires events
-└── Canvas (UI)
-    └── PlacementUIManager (Component)
-        ├── Creates item buttons
-        └── Displays status
+└── PlacementInputHandler (Component, optional)
+    └── Picks up a placed item when it is clicked
 ```
+
+The components find each other with `FindAnyObjectByType` in `Awake()`, so their dependency fields can be left empty.
 
 ## Core Components
 
@@ -42,21 +47,55 @@ PlacementSystem (Empty GameObject)
 * Stores placed items in a dictionary keyed by grid position for quick retrieval.
 * Gizmo visualization helps debug grid alignment in the scene editor.
 
-### PlacementController
+### PlacementManager
 
-**Responsibility:** Manage user interaction and placement workflow.
+**Responsibility:** Coordinate the placement workflow.
 
 **Key Features:**
-* Raycasts from the camera to detect mouse position on the ground.
-* Snaps the preview to the nearest grid cell.
-* Updates preview validity based on occupancy checks.
-* Handles rotation input (R key).
-* Fires events when items are placed or removed.
+* Starts placement of a new item with `BeginPlacement()`, or of an existing one with `PickUp()`.
+* Updates `GridManager` occupancy when a placement is confirmed. It is the only class that does.
+* Restores the item's original position when a move is cancelled.
+* Fires `OnItemPlaced`, `OnItemPickedUp`, `OnPlacementCancelled`, `OnDragStarted` and `OnDragEnded`.
 
 **Design Decisions:**
-* Separates preview logic from placement logic, allowing for easy customization.
-* Uses raycasting for ground detection, supporting any collider-based ground.
-* Rotation is handled entirely in the controller, with size adjustments delegated to `RotationHandler`.
+* Holds state only. Input, object creation and validation are delegated to the components below.
+
+### MouseInputController
+
+**Responsibility:** Read player input.
+
+**Key Features:**
+* Raycasts from the camera to the ground layer each frame and caches the hit point.
+* Exposes confirm (left click), cancel (right click / Escape), rotate (R) and pick-up through `IInputController`.
+
+**Design Decisions:**
+* Uses the Input System package. All other scripts depend on `IInputController`, so a touch or gamepad controller can replace it.
+
+### PlacementValidator
+
+**Responsibility:** Decide whether an item fits at a grid position.
+
+**Key Features:**
+* `Validate()` checks that the area is in bounds and not occupied, and returns a `ValidationResult` with a reason.
+* Ignores an item's own cells while it is being moved.
+
+**Design Decisions:**
+* Stateless: it holds no data between calls.
+
+### PlacementFactory and DraggableItem
+
+**Responsibility:** Create and drive the object being dragged.
+
+**Key Features:**
+* `PlacementFactory` instantiates the item's prefab, adds `PlacementPreview` and `DraggableItem`, and disables colliders during the drag.
+* `DraggableItem` snaps to the grid each frame, asks `PlacementValidator` for validity, handles rotation, and raises confirm/cancel events for `PlacementManager`.
+
+### PlacementInputHandler
+
+**Responsibility:** Optional pick-up support.
+
+**Key Features:**
+* When nothing is being dragged and the player clicks, raycasts for a placed item and calls `PlacementManager.PickUp()`.
 
 ### PlaceableItem
 
@@ -100,48 +139,37 @@ PlacementSystem (Empty GameObject)
 * Separates rotation logic from the controller for reusability.
 * Supports future extensions (e.g., diagonal rotations, custom angles).
 
-### PlacementUIManager
+### UI Integration
 
-**Responsibility:** Manage UI elements and item selection.
-
-**Key Features:**
-* Dynamically creates item selection buttons.
-* Displays rotation angle and placement status.
-* Highlights selected item button.
-
-**Design Decisions:**
-* Decoupled from placement logic; communicates via `PlacementController`.
-* Optional component; system works without UI.
-* Uses TextMeshPro for modern text rendering.
+The placement system has no UI of its own. Anything that calls `PlacementManager.BeginPlacement(item)` can start placement: a single button (see **QuickStart.md**) or the inventory UI (see **InventoryUIIntegrationGuide.md**).
 
 ## Data Flow
 
 ### Placement Workflow
 
-1. **Item Selection**: User clicks a UI button or calls `SelectItem()`.
-2. **Preview Creation**: `PlacementController` instantiates a preview from the item's prefab.
-3. **Mouse Tracking**: Each frame, the controller raycasts to find the mouse position on the ground.
-4. **Grid Snapping**: The hit point is converted to grid coordinates.
-5. **Validity Check**: `GridManager` checks if the area is available.
+1. **Item Selection**: A UI button or other code calls `PlacementManager.BeginPlacement(item)`.
+2. **Preview Creation**: `PlacementFactory` instantiates the item's prefab and adds `DraggableItem` and `PlacementPreview`.
+3. **Mouse Tracking**: Each frame, `MouseInputController` raycasts to find the mouse position on the ground.
+4. **Grid Snapping**: `DraggableItem` converts the hit point to grid coordinates.
+5. **Validity Check**: `PlacementValidator` checks bounds and occupancy.
 6. **Preview Update**: The preview position and material are updated.
 7. **Rotation**: User presses R to rotate; size is adjusted accordingly.
-8. **Placement**: User clicks to place; `GridManager` marks the area as occupied and registers the item.
+8. **Placement**: User clicks to place; `PlacementManager` marks the area as occupied in `GridManager` and registers the item.
 9. **Event Firing**: `OnItemPlaced` event is invoked for external systems to react.
 
-### Removal Workflow
+### Pick-Up Workflow
 
-1. **Removal Request**: External code calls `RemoveItem(gridPosition)`.
-2. **Item Lookup**: `GridManager` retrieves the placed item.
-3. **Occupancy Update**: The area is marked as unoccupied.
-4. **Unregistration**: The item is removed from the tracking dictionary.
-5. **Destruction**: The GameObject is destroyed.
-6. **Event Firing**: `OnItemRemoved` event is invoked.
+1. **Click**: `PlacementInputHandler` detects a click on a placed item.
+2. **Free Cells**: `PlacementManager.PickUp()` marks the item's cells as unoccupied so it doesn't block itself.
+3. **Drag**: The item is dragged like a new one (steps 3–7 above).
+4. **Confirm or Cancel**: Confirming places it at the new position; cancelling returns it to its original cells.
+5. **Event Firing**: `OnItemPickedUp`, then `OnItemPlaced` or `OnPlacementCancelled`.
 
 ## Coordinate Systems
 
 ### Grid Coordinates
-* Origin at (0, 0) in the top-left corner.
-* X increases to the right, Y increases downward.
+* Cell (0, 0) starts at `GridManager.GridOrigin`.
+* Grid X follows world X; grid Y follows world Z.
 * Used for occupancy checks and placement validation.
 
 ### World Coordinates
@@ -150,7 +178,7 @@ PlacementSystem (Empty GameObject)
 * Used for raycasting and GameObject positioning.
 
 ### Conversion
-* **World to Grid**: Subtract origin, divide by cell size, round to nearest integer.
+* **World to Grid**: Subtract origin, divide by cell size, round down (floor).
 * **Grid to World**: Multiply by cell size, add origin, add half cell size for center.
 
 ## Extensibility
@@ -161,12 +189,12 @@ The system is designed to be extended without modifying core code:
 ```csharp
 public class CustomPlacementLogic : MonoBehaviour
 {
-    private PlacementController controller;
+    private PlacementManager placementManager;
     
     private void Start()
     {
-        controller = FindObjectOfType<PlacementController>();
-        controller.OnItemPlaced += HandleCustomLogic;
+        placementManager = FindAnyObjectByType<PlacementManager>();
+        placementManager.OnItemPlaced += HandleCustomLogic;
     }
     
     private void HandleCustomLogic(PlacedItem item)
@@ -177,7 +205,7 @@ public class CustomPlacementLogic : MonoBehaviour
 ```
 
 ### Adding Custom Validation
-Extend `PlacementController` or create a wrapper that adds additional validation checks before placement.
+Add checks to `PlacementValidator.Validate()` and return `ValidationResult.Fail("reason")` when they fail. The preview turns red automatically.
 
 ### Adding Custom Preview Visualization
 Replace `PlacementPreview` with a custom component that provides different visual feedback (e.g., particle effects, sound).
@@ -192,7 +220,6 @@ Replace `PlacementPreview` with a custom component that provides different visua
 ## Future Enhancements
 
 * **Undo/Redo System**: Store placement history and implement undo/redo functionality.
-* **Saving/Loading**: Serialize placed items to JSON or binary format.
 * **Multi-Layer Grids**: Support stacked grids for vertical placement.
 * **Pathfinding Integration**: Calculate walkable paths around placed items.
 * **Performance Optimization**: Use spatial hashing for large grids.

@@ -39,7 +39,7 @@ UI scripts must never dictate game rules, grant rewards, or modify core progress
 
 Systems should be self-contained and modular, capable of being tested or modified without cascading side effects.
 
-*   **Dependency Injection**: Expose dependencies via the Inspector (`[SerializeField]`) rather than relying heavily on `FindObjectOfType()`. If auto-discovery is used (e.g., in `Awake()`), it should be a fallback, not the primary architecture.
+*   **Dependency Injection**: Expose dependencies via the Inspector (`[SerializeField]`) rather than relying heavily on `FindAnyObjectByType()`. If auto-discovery is used (e.g., in `Awake()`), it should be a fallback, not the primary architecture.
 *   **Prefabs & ScriptableObjects**: Use ScriptableObjects for configuration data (e.g., `FocusSessionDefinition`) so designers can create new content without touching code. Use prefabs for UI elements to ensure consistency.
 *   **Clear Ownership**: Understand which script "owns" a piece of data. For example, `RewardManager` owns the player's XP and Level; no other script should directly modify `progressionData.xp`.
 
