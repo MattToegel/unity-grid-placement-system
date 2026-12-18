@@ -9,7 +9,16 @@ A modular grid-based placement system for Unity 6. Place items on a grid with re
 > 3. Open `Assets/Scenes/QuickStart.unity` and press **Play**.
 > 4. Click **Select Item**, move the mouse over the ground, press **R** to rotate, and click to place.
 >
-> On this branch the `Scripts`, `Editor` and `Documentation` folders are inside `Assets/`. To add the system to your own project instead, use the `main` branch.
+> On this branch the `Scripts`, `Editor` and `Documentation` folders are inside `Assets/`.
+>
+> **Import into your own project instead:**
+>
+> 1. Download [`GridPlacementSystem.unitypackage`](https://github.com/MattToegel/unity-grid-placement-system/raw/quickstart-demo/GridPlacementSystem.unitypackage).
+> 2. In your Unity 6 project, install **Unity UI**, **Input System** and **Render Pipelines Core** (`Window > Package Manager`), set `Project Settings > Player > Active Input Handling` to **Input System Package (New)**, and restart the editor.
+> 3. Choose `Assets > Import Package > Custom Package...`, pick the downloaded file, and click **Import**.
+> 4. Open `Assets/Scenes/QuickStart.unity` and press **Play**.
+>
+> To rebuild the package after changing code, use `Tools > Placement System > Export Unity Package` in this project.
 
 ## Features
 
