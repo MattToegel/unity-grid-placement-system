@@ -2,6 +2,15 @@
 
 A modular grid-based placement system for Unity 6. Place items on a grid with real-time preview, rotation support, and occupancy validation.
 
+> **This is the `quickstart-demo` branch**: a ready-to-open Unity project with the QuickStart scene already set up.
+>
+> 1. Clone it: `git clone -b quickstart-demo https://github.com/MattToegel/unity-grid-placement-system.git`
+> 2. In Unity Hub, choose **Add > Add project from disk** and select the cloned folder. It was made with Unity 6000.6.4; other Unity 6 versions should also work.
+> 3. Open `Assets/Scenes/QuickStart.unity` and press **Play**.
+> 4. Click **Select Item**, move the mouse over the ground, press **R** to rotate, and click to place.
+>
+> On this branch the `Scripts`, `Editor` and `Documentation` folders are inside `Assets/`. To add the system to your own project instead, use the `main` branch.
+
 ## Features
 
 * **Grid Management**: Efficient 2D grid with world-to-grid coordinate conversion.
