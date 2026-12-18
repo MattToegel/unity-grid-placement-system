@@ -2,6 +2,8 @@
 
 A modular grid-based placement system for Unity 6. Place items on a grid with real-time preview, rotation support, and occupancy validation.
 
+> **Just want to try it?** The [`quickstart-demo`](https://github.com/MattToegel/unity-grid-placement-system/tree/quickstart-demo) branch is a ready-to-open Unity project with the QuickStart scene already set up. Clone it, open it in Unity Hub, open `Assets/Scenes/QuickStart.unity` and press **Play**.
+
 ## Features
 
 * **Grid Management**: Efficient 2D grid with world-to-grid coordinate conversion.
@@ -191,6 +193,7 @@ For more troubleshooting, see **SceneSetupGuide.md**.
 * **Docs updated to the current components**: the guides still described the removed scripts, so following them gave a scene where nothing could be placed.
 * **Requirements documented**: listed the required packages and the Input System setting. Without them, a new project gets compile errors or ignores input.
 * **Import steps fixed**: copy the `Scripts` and `Editor` folders whole. Copying loose `.cs` files breaks the editor scripts.
+* **Added the `quickstart-demo` branch**: a working QuickStart scene students can open and test without setting anything up.
 * **Removed two deprecation warnings** (`FindObjectOfType`, `DEVELOPMENT_BUILD`), so beginners start with a clean Console.
 
 ## License
